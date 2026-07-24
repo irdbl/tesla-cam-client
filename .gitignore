@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.jpg
+*.jpeg
+*.png
+*.ts.bak
+*.mp4
+*.mkv
+tokens.json

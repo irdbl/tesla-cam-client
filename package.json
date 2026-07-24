@@ -1,0 +1,54 @@
+{
+  "name": "tesla-cam-client",
+  "version": "0.1.0",
+  "description": "Grab short live video clips and still images from a Tesla vehicle's cameras via Owner API + WebRTC",
+  "type": "module",
+  "main": "index.mjs",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs"
+    }
+  },
+  "bin": {
+    "tesla-cam-cli": "bin/tesla-cam-cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "index.mjs",
+    "index.d.ts",
+    "src",
+    "bin",
+    "hermes.proto",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
+  "keywords": [
+    "tesla",
+    "camera",
+    "webrtc",
+    "dashcam",
+    "sentry"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/irdbl/tesla-cam-client.git"
+  },
+  "bugs": {
+    "url": "https://github.com/irdbl/tesla-cam-client/issues"
+  },
+  "homepage": "https://github.com/irdbl/tesla-cam-client#readme",
+  "license": "MIT",
+  "dependencies": {
+    "@roamhq/wrtc": "^0.9.1",
+    "protobufjs": "^8.0.0",
+    "ws": "^8.19.0"
+  }
+}

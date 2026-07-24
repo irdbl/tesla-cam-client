@@ -1,0 +1,363 @@
+syntax = "proto3";
+
+package tesla.proto;
+
+// --- Hermes signaling layer ---
+
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+message FlatbuffersMessageOptions {
+  repeated uint32 response_subscribed = 1 [packed = true];
+  uint32 qos = 2;
+  bytes token = 3;
+  bytes signature = 4;
+}
+
+message ProtoCommandMessage {
+  bytes txid = 1;
+  bytes topic = 2;
+  Timestamp created_at = 3;
+  bytes sender_id = 4;
+  uint32 command_type = 5;
+  bytes request_txid = 6;
+  uint32 status_code = 7;
+  bytes response_topic = 8;
+  Timestamp expiry = 9;
+  bytes payload = 10;
+  FlatbuffersMessageOptions options = 11;
+  bytes message_id = 12;
+}
+
+message ProtoSubscribeMessage {
+  bytes txid = 1;
+  bytes message_id = 2;
+  bytes topic = 3;
+  uint32 kind = 4;
+  bytes namespace_prefix = 5;
+  bytes name = 6;
+  bytes error = 7;
+  FlatbuffersMessageOptions options = 8;
+}
+
+message ProtoUnsubscribeMessage {
+  bytes txid = 1;
+  bytes message_id = 2;
+  bytes topic = 3;
+  uint32 kind = 4;
+  bytes namespace_prefix = 5;
+  bytes name = 6;
+  bytes error = 7;
+  FlatbuffersMessageOptions options = 8;
+}
+
+message ProtoMessage {
+  ProtoCommandMessage command_message = 1;
+  ProtoSubscribeMessage subscribe_message = 2;
+  ProtoUnsubscribeMessage unsubscribe_message = 3;
+}
+
+// --- UniversalMessage (VCSEC transport) ---
+// From: github.com/teslamotors/vehicle-command universal_message.proto
+
+enum Domain {
+  DOMAIN_BROADCAST = 0;
+  DOMAIN_VEHICLE_SECURITY = 2;
+  DOMAIN_INFOTAINMENT = 3;
+}
+
+message Destination {
+  oneof sub_destination {
+    Domain domain = 1;
+    bytes routing_address = 2;
+  }
+}
+
+enum OperationStatus_E {
+  OPERATIONSTATUS_OK = 0;
+  OPERATIONSTATUS_WAIT = 1;
+  OPERATIONSTATUS_ERROR = 2;
+}
+
+enum MessageFault_E {
+  MESSAGEFAULT_ERROR_NONE = 0;
+  MESSAGEFAULT_ERROR_BUSY = 1;
+  MESSAGEFAULT_ERROR_TIMEOUT = 2;
+  MESSAGEFAULT_ERROR_UNKNOWN_KEY_ID = 3;
+  MESSAGEFAULT_ERROR_INACTIVE_KEY = 4;
+  MESSAGEFAULT_ERROR_INVALID_SIGNATURE = 5;
+  MESSAGEFAULT_ERROR_INVALID_TOKEN_OR_COUNTER = 6;
+  MESSAGEFAULT_ERROR_INSUFFICIENT_PRIVILEGES = 7;
+  MESSAGEFAULT_ERROR_INVALID_DOMAINS = 8;
+  MESSAGEFAULT_ERROR_INVALID_COMMAND = 9;
+  MESSAGEFAULT_ERROR_DECODING = 10;
+  MESSAGEFAULT_ERROR_INTERNAL = 11;
+  MESSAGEFAULT_ERROR_WRONG_PERSONALIZATION = 12;
+  MESSAGEFAULT_ERROR_BAD_PARAMETER = 13;
+  MESSAGEFAULT_ERROR_KEYCHAIN_IS_FULL = 14;
+  MESSAGEFAULT_ERROR_INCORRECT_EPOCH = 15;
+  MESSAGEFAULT_ERROR_IV_INCORRECT_LENGTH = 16;
+  MESSAGEFAULT_ERROR_TIME_EXPIRED = 17;
+  MESSAGEFAULT_ERROR_NOT_PROVISIONED_WITH_IDENTITY = 18;
+  MESSAGEFAULT_ERROR_COULD_NOT_HASH_METADATA = 19;
+  MESSAGEFAULT_ERROR_TIME_TO_LIVE_TOO_LONG = 20;
+  MESSAGEFAULT_ERROR_REMOTE_ACCESS_DISABLED = 21;
+  MESSAGEFAULT_ERROR_REMOTE_SERVICE_ACCESS_DISABLED = 22;
+  MESSAGEFAULT_ERROR_COMMAND_REQUIRES_ACCOUNT_CREDENTIALS = 23;
+  MESSAGEFAULT_ERROR_REQUEST_MTU_EXCEEDED = 24;
+  MESSAGEFAULT_ERROR_RESPONSE_MTU_EXCEEDED = 25;
+  MESSAGEFAULT_ERROR_REPEATED_COUNTER = 26;
+  MESSAGEFAULT_ERROR_INVALID_KEY_HANDLE = 27;
+  MESSAGEFAULT_ERROR_REQUIRES_RESPONSE_ENCRYPTION = 28;
+}
+
+message MessageStatus {
+  OperationStatus_E operation_status = 1;
+  MessageFault_E signed_message_fault = 2;
+}
+
+message SessionInfoRequest {
+  bytes public_key = 1;
+  bytes challenge = 2;
+}
+
+enum Flags {
+  FLAG_USER_COMMAND = 0;
+  FLAG_ENCRYPT_RESPONSE = 1;
+}
+
+message RoutableMessage {
+  reserved 1 to 5;
+  reserved 16 to 40;
+  reserved 11;
+  Destination to_destination = 6;
+  Destination from_destination = 7;
+
+  oneof payload {
+    bytes protobuf_message_as_bytes = 10;
+    SessionInfoRequest session_info_request = 14;
+    bytes session_info = 15;
+  }
+
+  oneof sub_sigData {
+    SignatureData signature_data = 13;
+  }
+
+  MessageStatus signedMessageStatus = 12;
+  bytes request_uuid = 50;
+  bytes uuid = 51;
+  uint32 flags = 52;
+}
+
+// --- Signatures ---
+// From: github.com/teslamotors/vehicle-command signatures.proto
+
+enum Tag {
+  TAG_SIGNATURE_TYPE = 0;
+  TAG_DOMAIN = 1;
+  TAG_PERSONALIZATION = 2;
+  TAG_EPOCH = 3;
+  TAG_EXPIRES_AT = 4;
+  TAG_COUNTER = 5;
+  TAG_CHALLENGE = 6;
+  TAG_FLAGS = 7;
+  TAG_REQUEST_HASH = 8;
+  TAG_FAULT = 9;
+  TAG_END = 255;
+}
+
+enum SignatureType {
+  SIGNATURE_TYPE_AES_GCM = 0;
+  SIGNATURE_TYPE_AES_GCM_PERSONALIZED = 5;
+  SIGNATURE_TYPE_HMAC = 6;
+  SIGNATURE_TYPE_HMAC_PERSONALIZED = 8;
+  SIGNATURE_TYPE_AES_GCM_RESPONSE = 9;
+}
+
+message KeyIdentity {
+  oneof identity_type {
+    bytes public_key = 1;
+    uint32 handle = 3;
+  }
+}
+
+message AES_GCM_Personalized_Signature_Data {
+  bytes epoch = 1;
+  bytes nonce = 2;
+  uint32 counter = 3;
+  fixed32 expires_at = 4;
+  bytes tag = 5;
+}
+
+message AES_GCM_Response_Signature_Data {
+  bytes nonce = 1;
+  uint32 counter = 2;
+  bytes tag = 3;
+}
+
+message HMAC_Signature_Data {
+  bytes tag = 1;
+}
+
+message HMAC_Personalized_Signature_Data {
+  bytes epoch = 1;
+  uint32 counter = 2;
+  fixed32 expires_at = 3;
+  bytes tag = 4;
+}
+
+message SignatureData {
+  KeyIdentity signer_identity = 1;
+  oneof sig_type {
+    AES_GCM_Personalized_Signature_Data AES_GCM_Personalized_data = 5;
+    HMAC_Signature_Data session_info_tag = 6;
+    HMAC_Personalized_Signature_Data HMAC_Personalized_data = 8;
+    AES_GCM_Response_Signature_Data AES_GCM_Response_data = 9;
+  }
+}
+
+enum Session_Info_Status {
+  SESSION_INFO_STATUS_OK = 0;
+  SESSION_INFO_STATUS_KEY_NOT_ON_WHITELIST = 1;
+}
+
+message SessionInfo {
+  uint32 counter = 1;
+  bytes publicKey = 2;
+  bytes epoch = 3;
+  fixed32 clock_time = 4;
+  Session_Info_Status status = 5;
+  uint32 handle = 6;
+}
+
+// --- webrtc_comms (k60 package) ---
+// Type URL: type.googleapis.com/webrtc_comms.Request
+// Source: k60/a.java
+
+message WebrtcRequest {
+  bytes request_data = 1;  // JSON-encoded WebRTCUniversalPayload
+}
+
+// Type URL: type.googleapis.com/webrtc_comms.Response
+// Source: k60/b.java
+
+message WebrtcResponse {
+  bytes response_data = 1;  // JSON-encoded WebRTCUniversalPayload
+}
+
+// --- CarServer (partial, for WebRTC) ---
+// --- CommandAction (app-side wrapper only) ---
+// Type URL: type.googleapis.com/tesla.proto.CommandAction
+// Source: w50/c.java
+// NOTE: This is an APP-SIDE wrapper only. ProtoRequestBuilder (t60/f.java:95-99) extracts
+// webrtcRequest and re-wraps it in CarServer.Action (t50.a) before putting into
+// RoutableMessage.protobuf_message_as_bytes. So the wire format is always CarServer.Action.
+
+message CommandAction {
+  oneof action_msg {
+    VehicleAction carServerAction = 2;
+    // RKEAction_E rkeAction = 3;
+    // ClosureMoveRequest closureAction = 4;
+    // SharedHMACWhitelistOperation sharedHmacWhitelistOperation = 5;
+    // InformationRequest informationRequest = 6;
+    // SessionInfoRequest tesla_proto_SessionInfoRequest = 7;
+    // WhitelistOperation whitelistOperation = 8;
+    // ProxyCommand proxyCommand = 9;
+    // AuthenticationResponse authenticationResponse = 10;
+    // KeyMetadata keyMetadata = 11;
+    // DeviceMotion deviceMotion = 12;
+    // AppDeviceInfo appDeviceInfo = 13;
+    // NISessionResponse tesla_proto_NISessionResponse = 14;
+    // NISessionStopped tesla_proto_NISessionStopped = 15;
+    // WhitelistOperation presentKeyWhitelistOperation = 16;
+    // AppEventLog appEventLog = 17;
+    // GetReaderKey getReaderKeyRequest = 18;
+    // CenterDisplay.Request centerDisplayRequest = 19;
+    // NIBatchResponse niBatchResponse = 20;
+    // FiraResponse firaResponse = 21;
+    // FiraCapabilities firaCapabilities = 22;
+    WebrtcRequest webrtcRequest = 23;
+    // CPDResponse tesla_proto_CPDResponse = 24;
+  }
+}
+
+// --- CarServer.Action (ALL transports for infotainment domain) ---
+// Type URL: type.googleapis.com/CarServer.Action
+// Source: t50/a.java
+// This is what goes into RoutableMessage.protobuf_message_as_bytes for infotainment domain
+// Used by BLE, Hermes, AND OAPI signed_command (confirmed via t60/f.java ProtoRequestBuilder)
+
+message Action {
+  oneof action_msg {
+    VehicleAction vehicleAction = 2;
+    // GetSessionInfoRequest getSessioninfoRequest = 3;  // (signatures.proto)
+    // RemoteCommand vaultCommand = 4;
+    // ManagedChargingAction managedChargingAction = 5;
+    // centerdisplay.server.Request centerDisplayRequest = 6;
+    // ToAuthdMessage authenticationDameonRequest = 7;
+    WebrtcRequest webrtcRequest = 8;  // IMPORTANT: This is a message, NOT bytes!
+  }
+}
+
+// Type URL: type.googleapis.com/CarServer.Response
+// Source: t50/f3.java
+// Decoded from RoutableMessage.protobuf_message_as_bytes in infotainment responses
+
+message Response {
+  ActionStatus actionStatus = 1;
+  // VehicleData vehicleData = 2;
+  // SessionInfo getSessionInfoResponse = 3;
+  StreamMessage streamMessage = 4;
+  // NearbyChargingSites getNearbyChargingSites = 5;
+  // VehicleDataSubscriptionResponse vehicleDataSubscriptionResponse = 6;
+  // field 7 skipped
+  // VitalsSubscriptionResponse vitalsSubscriptionResponse = 8;
+  // Ping ping = 9;
+  // PiiKeyResponse piiKeyResponse = 10;
+  // PseudonymSyncResponse pseudonymSyncResponse = 11;
+  // GetRateTariffResponse getRateTariffResponse = 12;
+  // NavigationRouteResponse navigationRouteResponse = 13;
+  // GetManagedChargingSitesResponse getManagedChargingSitesResponse = 14;
+  // GetChargeOnSolarFeatureResponse getChargeOnSolarFeatureResponse = 15;
+  // AddManagedChargingSiteResponse addManagedChargingSiteResponse = 16;
+  // centerdisplay.server.Response centerDisplayResponse = 17;
+  // GetMessagesResponse getMessagesResponse = 18;
+  WebrtcResponse webrtcResponse = 19;
+  // GetLocalProfilesResponse getLocalProfilesResponse = 20;
+  // KeysInfoResponse keysInfoResponse = 24;
+}
+
+message ActionStatus {
+  OperationStatus_E result = 1;
+  ResultReason result_reason = 2;
+}
+
+message ResultReason {
+  oneof reason {
+    string plain_text = 1;
+  }
+}
+
+message VehicleAction {
+  // Source: t50/x4.java - only relevant fields included
+  // tag 1: GetVehicleData
+  // tag 2: RemoteStartDrive (Void)
+  CreateStreamSession createStreamSession = 3;
+  StreamMessage streamMessage = 4;
+  // tags 5-120+: all the other vehicle commands (charge, hvac, etc.)
+}
+
+// Type URL: type.googleapis.com/CarServer.CreateStreamSession
+// Source: t50/q.java
+message CreateStreamSession {
+  string session_id = 1;
+}
+
+// Type URL: type.googleapis.com/CarServer.StreamMessage
+// Source: t50/o4.java
+message StreamMessage {
+  string session_id = 1;
+  bytes data = 2;  // JSON-encoded data with msg_type field
+}
